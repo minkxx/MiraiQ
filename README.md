@@ -12,11 +12,11 @@ Personal anime recommendation engine powered by your AniList taste. A three-part
 
 **Python package (CLI):**
 ```bash
-cd package
-pip install -e .
-miraiq sync your_username
+python -m pip install -e ./package
 miraiq recommend your_username
 ```
+
+First use syncs the list, prepares the shared catalog and trains a personal model. See the [CLI guide](package/README.md) for storage, refresh options and offline tests.
 
 **Backend:**
 ```bash
