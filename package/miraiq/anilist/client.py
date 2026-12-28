@@ -10,16 +10,15 @@ import httpx
 import orjson
 
 from miraiq.anilist.models import (
-    CachedMedia,
-    CachedRelation,
-    CachedUserEntry,
     Media,
     MediaListCollection,
     MediaListEntry,
     Page,
-    PageInfo,
     User,
 )
+from miraiq.data.records import CachedMedia, CachedRelation, CachedUserEntry
+
+from . import queries
 
 
 @dataclass
@@ -56,115 +55,9 @@ class AniListClient:
     BASE_URL = "https://graphql.anilist.co"
     USER_AGENT = "MiraiQ/1.0 (Personal Anime Recommendation CLI)"
 
-    # GraphQL Queries
-    USER_QUERY = """
-    query ($userName: String) {
-        User(name: $userName) {
-            id
-            name
-            avatar { large medium }
-            about
-            siteUrl
-            mediaListOptions { scoreFormat rowOrder }
-        }
-    }
-    """
-
-    USER_LIST_QUERY = """
-    query ($userName: String, $type: MediaType, $status: MediaListStatus) {
-        MediaListCollection(userName: $userName, type: $type, status: $status) {
-            user { id name }
-            lists {
-                status
-                entries {
-                    id
-                    mediaId
-                    status
-                    score
-                    progress
-                    progressVolumes
-                    repeat
-                    priority
-                    private
-                    notes
-                    startedAt { year month day }
-                    completedAt { year month day }
-                    updatedAt
-                    media {
-                        id
-                        idMal
-                        title { romaji english native userPreferred }
-                        format
-                        status
-                        description
-                        season
-                        seasonYear
-                        episodes
-                        duration
-                        source
-                        genres
-                        tags { id name description category rank
-                               isGeneralSpoiler isMediaSpoiler isAdult }
-                        studios { edges { id isMain node { id name isAnimationStudio siteUrl } } }
-                        averageScore
-                        meanScore
-                        popularity
-                        trending
-                        favourites
-                        siteUrl
-                        coverImage { extraLarge large medium color }
-                        bannerImage
-                        isAdult
-                        synonyms
-                        relations { edges { id relationType node { id title { romaji english } } } }
-                    }
-                }
-            }
-        }
-    }
-    """
-
-    POPULAR_ANIME_QUERY = """
-    query (
-        $page: Int,
-        $perPage: Int,
-        $type: MediaType,
-        $sort: [MediaSort],
-        $genre_not_in: [String]
-    ) {
-        Page(page: $page, perPage: $perPage) {
-            pageInfo { total perPage currentPage lastPage hasNextPage }
-            media(type: $type, sort: $sort, genre_not_in: $genre_not_in) {
-                id
-                idMal
-                title { romaji english native userPreferred }
-                format
-                status
-                description
-                season
-                seasonYear
-                episodes
-                duration
-                source
-                genres
-                tags { id name description category rank
-                       isGeneralSpoiler isMediaSpoiler isAdult }
-                studios { edges { id isMain node { id name isAnimationStudio siteUrl } } }
-                averageScore
-                meanScore
-                popularity
-                trending
-                favourites
-                siteUrl
-                coverImage { extraLarge large medium color }
-                bannerImage
-                isAdult
-                synonyms
-                relations { edges { id relationType node { id title { romaji english } } } }
-            }
-        }
-    }
-    """
+    USER_QUERY = queries.USER_QUERY
+    USER_LIST_QUERY = queries.USER_LIST_QUERY
+    POPULAR_ANIME_QUERY = queries.POPULAR_ANIME_QUERY
 
     def __init__(self, rate_limiter: RateLimiter | None = None):
         self.rate_limiter = rate_limiter or RateLimiter()
@@ -213,7 +106,7 @@ class AniListClient:
         )
         if data.get("MediaListCollection"):
             return MediaListCollection(**data["MediaListCollection"])
-        return MediaListCollection(user=User(id=0, name=username), lists=[])
+        raise ValueError(f"No AniList collection returned for {username}.")
 
     async def get_popular_anime(
         self,
@@ -234,16 +127,7 @@ class AniListClient:
         data = await self._execute(self.POPULAR_ANIME_QUERY, variables)
         if data.get("Page"):
             return Page(**data["Page"])
-        return Page(
-            pageInfo=PageInfo(
-                total=0,
-                perPage=per_page,
-                currentPage=page,
-                lastPage=0,
-                hasNextPage=False,
-            ),
-            media=[],
-        )
+        raise ValueError(f"AniList did not return catalog page {page}.")
 
 
 class AniListError(Exception):
