@@ -1,199 +1,69 @@
 # MiraiQ
 
-Personal Anime Recommendation Engine powered by your AniList taste.
-
-Miraiq is a standalone Python package with a command-line interface that syncs your AniList watch list, trains a personal taste model from your ratings, and generates personalized anime recommendations — all running locally from your own cached data.
-
-## Installation
-
-```bash
-pip install miraiq
-```
-
-Or install from source:
-
-```bash
-git clone https://github.com/minkxx/MiraiQ.git
-cd MiraiQ/package
-pip install -e .
-```
-
-This installs the `miraiq` CLI command.
+MiraiQ learns from your AniList ratings and ranks anime locally. Python 3.10 or later is required.
 
 ## Quick start
 
-```bash
-# 1. Sync your AniList profile and anime list
-miraiq sync minkxx
+From the repository root, install the package and replace NAME with your AniList username.
 
-# 2. Fetch the global anime candidate catalog (shared across all users)
-miraiq fetch-catalog
-
-# 3. Train your personal taste model
-miraiq train minkxx
-
-# 4. Get personalized recommendations
-miraiq recommend minkxx
+```sh
+python -m pip install -e ./package
+miraiq recommend NAME
 ```
 
-## CLI reference
+On first use MiraiQ syncs your list, downloads up to 2,000 candidates if the pool is empty, and trains the missing model. Training requires at least five matched ratings by default. Subsequent runs reuse local data.
 
-### `miraiq sync`
-
-Sync your AniList profile and anime list into the local cache.
-
-```bash
-miraiq sync <username> [options]
+```sh
+miraiq recommend NAME -n 10 -g Drama --format TV
+miraiq recommend NAME --sort difference
+miraiq recommend NAME --refresh
 ```
 
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--cache-dir`, `-c` | Directory to store cached data | `.cache` |
-| `--force`, `-f` | Force re-sync even if cache exists | `False` |
+Use `--refresh` to resync the user and rebuild the selected model with default training settings. It keeps an existing candidate pool. To expand a small pool, run `miraiq catalog` separately. For custom training settings, use `sync` followed by `train`.
 
-### `miraiq fetch-catalog`
+## Commands
 
-Fetch the global anime candidate catalog used for recommendations. This is shared across all users.
+| Command | Purpose |
+| --- | --- |
+| `miraiq info NAME` | Inspect the data location, rating coverage, candidate count and saved models. |
+| `miraiq sync NAME` | Download the list and its anime metadata without training. |
+| `miraiq catalog -n 2000` | Replace the shared candidate list, keeping previously synced metadata. The old `fetch-catalog` command still works. |
+| `miraiq train NAME --model ridge` | Train offline using local ratings. |
+| `miraiq recommend NAME --model ridge` | Rank candidates with the chosen model. |
+| `miraiq explain NAME 123` | Inspect the score, influential features and similar titles for an AniList ID. |
+| `miraiq taste NAME` | List saved feature importance values. Importance alone does not indicate preference direction. |
+| `miraiq tags --search travel` | Search the candidate pool without training. Also accepts `--genres`, `--studios` and `--formats`. |
+| `miraiq evaluate NAME` | Compare regressors offline. The optional `--temporal` split uses release year. |
+| `miraiq clear NAME` | Confirm removal of one user's directory. Shared anime metadata stays available. |
 
-```bash
-miraiq fetch-catalog [options]
+The default model is `gbr`. Other choices are `hist_gbr`, `random_forest` and `ridge`. Use `miraiq COMMAND --help` for filters and advanced options.
+
+## Storage
+
+The CLI and library use the same directory regardless of the working directory. An explicit `--cache-dir PATH` or `DataStore(PATH)` takes precedence over `MIRAIQ_CACHE_DIR`. A source checkout defaults to the repository's `.cache` directory. A standalone installation defaults to `~/.miraiq/cache`. To reuse a different existing directory, point `MIRAIQ_CACHE_DIR` at it.
+
+- `media_catalog.json` stores one record per AniList ID and a separate list of candidate IDs. An anime found only in a synced list can inform training without entering the recommendation pool.
+- `users/<name>/user_entries.json` contains the user's list and ratings.
+- `users/<name>/metadata.json` records the last user sync.
+- `users/<name>/models/` holds trained pipelines, ordered feature names and taste summaries.
+
+Original array catalogs are read directly and converted on the next sync or catalog update. Older shared model files under `models/` remain readable. Use trusted local model files only. Run updates to the same directory one at a time.
+
+## Package layout
+
+| Module | Responsibility |
+| --- | --- |
+| `anilist/` | GraphQL documents, response types, HTTP requests and synchronization |
+| `data/` | Shared records, catalog, files, model artifacts and data access |
+| `model/` | Feature extraction, sample preparation, regressors, training, evaluation, filtering, similarity, recommendations and explanations |
+| `workflow.py` | Automatic first-time setup and refresh |
+| `cli/` | Command arguments, terminal output and errors |
+| `cache/` | Compatibility with the original backend import |
+
+Run the offline tests from the repository root after installing the package.
+
+```sh
+python -m unittest discover -s package/tests -v
 ```
 
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--cache-dir`, `-c` | Directory to store cached data | `.cache` |
-| `--limit`, `-n` | Number of anime to fetch | `2000` |
-| `--force`, `-f` | Re-fetch even if catalog exists | `False` |
-
-### `miraiq train`
-
-Train your personal taste model from your cached ratings.
-
-```bash
-miraiq train <username> [options]
-```
-
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--cache-dir`, `-c` | Directory to store cached data | `.cache` |
-| `--min-ratings`, `-m` | Minimum rated anime required | `5` |
-| `--tag-threshold` | Minimum tag rank % to include as feature | `50` |
-| `--min-studio-count` | Minimum anime count for studio feature | `3` |
-| `--include-format` | Include format (TV/MOVIE/OVA) as features | `False` |
-| `--include-source` | Include source (manga/LN/original) as features | `False` |
-| `--include-metadata` | Include year/episodes/popularity as features | `True` |
-| `--model` | Regressor to train | `gbr` |
-
-### `miraiq evaluate`
-
-Evaluate prediction accuracy with hold-out validation (offline, no API calls).
-
-```bash
-miraiq evaluate <username> [options]
-```
-
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--cache-dir`, `-c` | Directory to store cached data | `.cache` |
-| `--test-size` | Fraction of rated anime held out for validation | `0.2` |
-| `--n-splits` | Number of CV folds | `5` |
-| `--temporal` | Train on older anime, predict newer ones | `False` |
-
-### `miraiq taste`
-
-Display your learned taste drivers (what you like and dislike).
-
-```bash
-miraiq taste <username> [options]
-```
-
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--cache-dir`, `-c` | Directory to store cached data | `.cache` |
-| `--top`, `-t` | Number of top drivers to show | `15` |
-| `--model` | Trained model to show drivers for | `gbr` |
-
-### `miraiq recommend`
-
-Get personalized anime recommendations.
-
-```bash
-miraiq recommend <username> [options]
-```
-
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--cache-dir`, `-c` | Directory to store cached data | `.cache` |
-| `--limit`, `-n` | Number of recommendations | `20` |
-| `--sort`, `-s` | Sort: predicted, community, difference | `predicted` |
-| `--include-genre`, `-g` | Include genres (can repeat) | — |
-| `--exclude-genre`, `-G` | Exclude genres (can repeat) | — |
-| `--include-tag`, `-t` | Include tags (can repeat) | — |
-| `--exclude-tag`, `-T` | Exclude tags (can repeat) | — |
-| `--min-tag-rank` | Minimum tag relevance % | `50` |
-| `--format`, `-f` | Formats: TV, MOVIE, OVA, ONA | — |
-| `--year-min` | Minimum release year | — |
-| `--year-max` | Maximum release year | — |
-| `--show-sequels` | Show sequels without prequel watched | `False` |
-| `--include-planning` / `--no-planning` | Include Planning list anime | `True` |
-| `--unreleased` | Include not-yet-released anime | `False` |
-| `--include-chinese-korean` | Include Chinese/Korean anime | `False` |
-| `--model` | Trained model to use | `gbr` |
-
-### `miraiq explain`
-
-Explain why an anime was recommended, showing feature contributions.
-
-```bash
-miraiq explain <username> <anime_id> [options]
-```
-
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--cache-dir`, `-c` | Directory to store cached data | `.cache` |
-
-### `miraiq tags`
-
-List available genres, tags, studios, or formats from the catalog.
-
-```bash
-miraiq tags <username> [options]
-```
-
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--cache-dir`, `-c` | Directory to store cached data | `.cache` |
-| `--search`, `-s` | Search tags by name | — |
-| `--min-rank` | Minimum tag relevance % | `50` |
-| `--genres` | List genres instead of tags | `False` |
-| `--studios` | List studios | `False` |
-| `--formats` | List formats | `False` |
-
-### `miraiq info`
-
-Show cache and model information for a user.
-
-```bash
-miraiq info <username> [options]
-```
-
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--cache-dir`, `-c` | Directory to store cached data | `.cache` |
-
-### `miraiq clear`
-
-Clear all cached data for a user.
-
-```bash
-miraiq clear <username> [options]
-```
-
-| Option | Description | Default |
-|--------|-------------|---------|
-| `--cache-dir`, `-c` | Directory to store cached data | `.cache` |
-| `--yes`, `-y` | Skip confirmation | `False` |
-
-## License
-
-MIT License. See [LICENSE](LICENSE) for details.
+MIT license.
