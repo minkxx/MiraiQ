@@ -20,9 +20,9 @@ from typing import Any
 import numpy as np
 from sklearn.model_selection import KFold
 
-from miraiq.anilist.models import CachedMedia, CachedUserEntry
-from miraiq.cache.cache import CacheManager
-from miraiq.model.trainer import REGRESSORS, FeatureExtractor, TasteModel
+from miraiq.data.records import CachedMedia, CachedUserEntry
+from miraiq.data.store import DataStore
+from miraiq.model.trainer import REGRESSORS, TasteModel
 
 HIT_AT = (10, 20, 50)
 
@@ -72,41 +72,6 @@ class EvaluationReport:
         return min(self.summary, key=lambda m: self.summary[m]["rmse"])  # type: ignore[arg-type]
 
 
-def _prepare_xy(
-    entries: list[CachedUserEntry],
-    media_by_id: dict[int, CachedMedia],
-    extractor: FeatureExtractor,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Build feature/target/weight arrays from entries (rated + dropped)."""
-    X: list[np.ndarray] = []
-    y: list[float] = []
-    w: list[float] = []
-    for entry in entries:
-        media = media_by_id.get(entry.media_id)
-        if media is None:
-            continue
-        if not (entry.is_rated or entry.is_negative_signal):
-            continue
-        X.append(extractor.get_feature_vector(extractor.transform(media)))
-        if entry.is_rated:
-            score = entry.score
-            if score is None:
-                continue
-            y.append(score)
-            w.append(1.0)
-        else:
-            # Dropped anime: negative signal at reduced weight
-            y.append(2.0)
-            w.append(0.3)
-
-    n_features = extractor.n_features
-    return (
-        np.array(X, dtype=np.float32) if X else np.empty((0, n_features), dtype=np.float32),
-        np.array(y, dtype=np.float32),
-        np.array(w, dtype=np.float32),
-    )
-
-
 def _train_on(
     entries: list[CachedUserEntry],
     catalog: list[CachedMedia],
@@ -116,7 +81,7 @@ def _train_on(
     """Train a TasteModel on `entries` using `make_regressor`; None if too little data."""
     model = TasteModel(regressor_factory=make_regressor)
     try:
-        model.train(entries, catalog, min_ratings=min_ratings)
+        model.train(entries, catalog, min_ratings=min_ratings, diagnostics=False)
     except ValueError:
         return None
     return model
@@ -134,7 +99,7 @@ def _split_indices(
     """Return (train_idx, test_idx) pairs over the ordered rated list."""
     splits: list[tuple[list[int], list[int]]] = []
     if temporal:
-        n_test = max(1, int(round(n * test_size)))
+        n_test = min(n - 1, max(1, int(round(n * test_size))))
         train_idx = order[:-n_test]
         test_idx = order[-n_test:]
         splits.append((train_idx, test_idx))
@@ -147,7 +112,7 @@ def _split_indices(
 
 def evaluate(
     username: str,
-    cache_manager: CacheManager,
+    cache_manager: DataStore,
     *,
     test_size: float = 0.2,
     n_splits: int = 5,
@@ -169,13 +134,13 @@ def evaluate(
 
     Returns:
         EvaluationReport with per-model RMSE/MAE, a mean-rating baseline,
-        and hit-rate @N for the best model.
+        and pooled hit rates across evaluated models.
     """
     entries = cache_manager.load_user_entries(username)
-    catalog = cache_manager.load_media_catalog(username)
+    catalog = cache_manager.training_media(entries)
     media_by_id = {m.id: m for m in catalog}
 
-    rated = [e for e in entries if e.is_rated]
+    rated = [e for e in entries if e.is_rated and e.media_id in media_by_id]
     dropped = [e for e in entries if e.is_negative_signal]
     if len(rated) < 3:
         raise ValueError(
@@ -183,16 +148,12 @@ def evaluate(
             "Rate more anime and re-train."
         )
     if not catalog:
-        raise ValueError("No media catalog found. Run 'miraiq fetch-catalog' first.")
+        raise ValueError("No catalog. Run 'miraiq catalog' first.")
 
     model_names = models or list(REGRESSORS)
     unknown = [m for m in model_names if m not in REGRESSORS]
     if unknown:
         raise ValueError(f"Unknown models: {unknown}. Choose from {list(REGRESSORS)}.")
-
-    # Feature space is fixed from the full catalog (no target leakage here).
-    extractor = FeatureExtractor()
-    extractor.fit(catalog)
 
     # Order rated anime by release year (missing years last).
     def year_key(entry: CachedUserEntry) -> float:
@@ -205,7 +166,7 @@ def evaluate(
         len(rated),
         temporal=temporal,
         test_size=test_size,
-        n_splits=n_splits,
+        n_splits=min(n_splits, len(rated)),
         random_state=random_state,
         order=order,
     )
@@ -226,7 +187,7 @@ def evaluate(
     hit_rates: dict[int, list[float]] = {}
 
     for fold, (train_pos, test_pos) in enumerate(splits):
-        train_entries = [rated[i] for i in train_pos] + dropped
+        train_entries = [rated[i] for i in train_pos] + [e for e in dropped if not e.is_rated]
         test_entries = [rated[i] for i in test_pos]
         test_ids = {e.media_id for e in test_entries}
 
@@ -240,7 +201,8 @@ def evaluate(
             )
             baseline_maes.append(float(np.mean(np.abs(np.array(test_scores) - baseline_pred))))
 
-        candidate_media = [m for m in catalog if m.id not in (all_watched_ids - test_ids)]
+        excluded = all_watched_ids - test_ids
+        candidate_media = [m for m in catalog if m.id not in excluded]
 
         for model_name in model_names:
             model = _train_on(train_entries, catalog, REGRESSORS[model_name])
