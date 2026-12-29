@@ -9,20 +9,24 @@ import typer
 
 from miraiq.data import DataStore
 
-from .common import CacheDir, Username, console
+from .common import CacheDir, Username, console, selection_label
 
 
 def sync(
     username: Username,
     cache_dir: CacheDir = None,
-    force: Annotated[bool, typer.Option("--force", "-f", hidden=True)] = False,
+    force: Annotated[
+        bool, typer.Option("--force", "-f", help="Allow an empty list to replace existing entries.")
+    ] = False,
 ):
     """Refresh a user's list and anime metadata from AniList."""
     from miraiq.anilist.sync import run_sync
 
     with console.status(f"Syncing {username}…"):
-        result = asyncio.run(run_sync(username, cache_dir, force=True))
+        result = asyncio.run(run_sync(username, cache_dir, force=force))
     console.print(f"Synced {result.total_user_entries} entries for {username}.")
+    if result.missing_ratings:
+        console.print(f"Missing metadata for {len(result.missing_ratings)} ratings.")
 
 
 def catalog(
@@ -51,7 +55,15 @@ def info(username: Username, cache_dir: CacheDir = None):
         f"{username}  {data['total_user_entries']} entries · {data['synced_at'] or 'no sync date'}"
     )
     console.print(f"Ratings    {data['matched']}/{data['rated']} matched")
-    console.print(f"Models     {', '.join(data['available_models']) or 'none'}")
+    models = []
+    for name in data["available_models"]:
+        info = store.training_info(username, name)
+        settings = info.get("settings", {})
+        if choice := info.get("selection"):
+            name = f"{name} → {selection_label(choice)}"
+        mode = "personalized" if settings.get("personalized") else "classic"
+        models.append(f"{name} ({mode})")
+    console.print(f"Models     {', '.join(models) or 'none'}")
     if data["matched"] < data["rated"]:
         console.print(f"Run 'miraiq sync {username}' to refresh missing metadata.")
 
@@ -69,3 +81,15 @@ def clear(
     if confirm or typer.confirm(f"Remove {store.user_path(username)} and its models?"):
         store.clear_user_cache(username)
         console.print(f"Removed {username}.")
+
+
+def embed(
+    encoder: Annotated[str, typer.Option(help="Synopsis encoder (minilm or bge).")] = "minilm",
+    cache_dir: CacheDir = None,
+):
+    """Build shared synopsis vectors. Downloads encoder files on first use."""
+    from miraiq.model.embeddings import build_index
+
+    with console.status(f"Indexing descriptions with {encoder}…"):
+        count, new = build_index(DataStore(cache_dir), encoder)
+    console.print(f"{encoder} · {count} titles indexed · {new} new vectors")

@@ -14,6 +14,7 @@ app = typer.Typer(
     pretty_exceptions_enable=False,
 )
 app.command()(discovery.recommend)
+app.command()(discovery.feedback)
 app.command()(manage.sync)
 app.command()(training.train)
 app.command()(manage.info)
@@ -22,6 +23,7 @@ app.command(rich_help_panel="Explore")(training.taste)
 app.command(rich_help_panel="Explore")(discovery.tags)
 app.command(rich_help_panel="Manage")(training.evaluate)
 app.command(rich_help_panel="Manage")(manage.catalog)
+app.command(rich_help_panel="Manage")(manage.embed)
 app.command(rich_help_panel="Manage")(manage.clear)
 app.command("fetch-catalog", hidden=True)(manage.catalog)
 
