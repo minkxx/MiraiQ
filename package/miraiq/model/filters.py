@@ -49,6 +49,10 @@ class RecommendationFilters:
     exclude_chinese_korean: bool = True
     sort_by: str = "predicted"
     limit: int = 50
+    mode: str = "for-you"
+    similar_to: int | None = None
+    diversity: float = 0.0
+    seed: int | None = None
 
     def allows(self, media: CachedMedia, *, is_sequel: bool, planning: bool) -> bool:
         """Check if anime passes all filters."""

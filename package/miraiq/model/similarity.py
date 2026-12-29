@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import numpy as np
+
 from miraiq.data.records import CachedMedia, CachedUserEntry
+
+from .profile import PreferenceProfile
 
 
 def _compute_similarity(media1: CachedMedia, media2: CachedMedia) -> dict:
@@ -35,32 +39,53 @@ def _compute_similarity(media1: CachedMedia, media2: CachedMedia) -> dict:
 
 
 def similar_watched(
-    media: CachedMedia, history: list[tuple[CachedUserEntry, CachedMedia]], top_k: int = 5
+    media: CachedMedia,
+    history: list[tuple[CachedUserEntry, CachedMedia]],
+    top_k: int = 5,
+    *,
+    personalized: bool = False,
+    vectors: dict[int, np.ndarray] | None = None,
 ) -> list[dict]:
     similarities = []
+    query = vectors.get(media.id) if vectors else None
     for entry, watched_media in history:
         if watched_media.id == media.id:
             continue
         sim = _compute_similarity(media, watched_media)
+        if query is not None and vectors is not None and watched_media.id in vectors:
+            cosine = min(1.0, max(0.0, float(query @ vectors[watched_media.id])))
+            # Add evidence in the remaining gap, keeping similarity bounded by one.
+            base = sim["similarity"]
+            sim["synopsis_similarity"] = round(cosine, 3)
+            sim["similarity"] = round(base + 0.4 * cosine * (1 - base), 3)
         if sim["similarity"] > 0:
             similarities.append(
                 {
                     "watched_media_id": watched_media.id,
                     "watched_title": watched_media.display_title,
                     "watched_score": entry.score,
-                    "shared_genres": sim["shared_genres"],
-                    "shared_tags": sim["shared_tags"],
-                    "shared_studios": sim["shared_studios"],
-                    "similarity": sim["similarity"],
+                    **sim,
                 }
             )
 
     # Sort by similarity * watched_score (favor similar AND highly rated)
+    if personalized:
+        # Select neighbors by resemblance so disliked examples can contribute too.
+        similarities.sort(key=lambda x: x["similarity"], reverse=True)
+        return similarities[:top_k]
     similarities.sort(key=lambda x: x["similarity"] * (x["watched_score"] or 5), reverse=True)
     return similarities[:top_k]
 
 
-def adjusted_score(raw: float, matches: list[dict]) -> float:
+def adjusted_score(
+    raw: float, matches: list[dict], profile: PreferenceProfile | None = None
+) -> float:
+    if profile:
+        scale = profile.scale
+        support = sum(m["similarity"] ** 2 for m in matches)
+        signal = sum(m["similarity"] ** 2 * scale.relative(m["watched_score"]) for m in matches)
+        adjustment = max(-0.5, min(0.5, scale.spread * signal / (2 + support)))
+        return min(10.0, max(0.0, raw + adjustment))
     boost = sum(
         m["similarity"] * 0.5 * (m["watched_score"] / 10.0)
         for m in matches
