@@ -1,113 +1,34 @@
-"""Offline accuracy evaluation for the taste model.
-
-Holds out a portion of the user's rated anime, trains on the rest, and
-measures how well held-out scores are predicted (RMSE/MAE) and how often
-held-out anime surface in top-N recommendations (hit rate).
-
-Because everything runs on cached data, no AniList API calls are made.
-Use this before and after any model change to verify accuracy actually
-improves:
-
-    miraiq evaluate <username>
-
-"""
+"""Offline comparison using identical histories and candidate pools for all methods."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any
+from hashlib import sha256
 
 import numpy as np
-from sklearn.model_selection import KFold
+import orjson
 
-from miraiq.data.records import CachedMedia, CachedUserEntry
-from miraiq.data.store import DataStore
-from miraiq.model.trainer import REGRESSORS, TasteModel
+from miraiq.data import DataStore
+from miraiq.data.records import CachedMedia
 
-HIT_AT = (10, 20, 50)
-
-
-@dataclass
-class FoldScore:
-    """Result for one model on one validation fold."""
-
-    model: str
-    fold: int
-    n_train: int
-    n_test: int
-    rmse: float
-    mae: float
-
-
-@dataclass
-class EvaluationReport:
-    """Aggregated offline evaluation results."""
-
-    username: str
-    n_rated: int
-    n_dropped: int
-    n_catalog: int
-    split: str  # "temporal" or "random"
-    fold_scores: list[FoldScore] = field(default_factory=list)
-    baseline_rmse: float = float("nan")
-    baseline_mae: float = float("nan")
-    hit_rate_at_n: dict[int, float] = field(default_factory=dict)
-
-    @property
-    def summary(self) -> dict[str, dict[str, float | int]]:
-        out: dict[str, dict[str, float | int]] = {}
-        for model in sorted({s.model for s in self.fold_scores}):
-            scores = [s for s in self.fold_scores if s.model == model]
-            out[model] = {
-                "rmse": float(np.mean([s.rmse for s in scores])),
-                "mae": float(np.mean([s.mae for s in scores])),
-                "folds": len(scores),
-            }
-        return out
-
-    @property
-    def best_model(self) -> str | None:
-        if not self.summary:
-            return None
-        return min(self.summary, key=lambda m: self.summary[m]["rmse"])  # type: ignore[arg-type]
+from .calibration import check_ranges
+from .discovery import resemblance
+from .embeddings import load_index
+from .ensemble import selected_factory
+from .filters import RecommendationFilters
+from .metrics import score_fold
+from .recommender import RecommendationEngine
+from .regressors import REGRESSORS, validate_model
+from .report import EvaluationReport
+from .report import format_report as format_report
+from .selection import select_model
+from .similarity import adjusted_score
+from .splits import franchise_groups, split_history
+from .trainer import TasteModel
 
 
-def _train_on(
-    entries: list[CachedUserEntry],
-    catalog: list[CachedMedia],
-    make_regressor: Any,
-    min_ratings: int = 1,
-) -> TasteModel | None:
-    """Train a TasteModel on `entries` using `make_regressor`; None if too little data."""
-    model = TasteModel(regressor_factory=make_regressor)
-    try:
-        model.train(entries, catalog, min_ratings=min_ratings, diagnostics=False)
-    except ValueError:
-        return None
-    return model
-
-
-def _split_indices(
-    n: int,
-    *,
-    temporal: bool,
-    test_size: float,
-    n_splits: int,
-    random_state: int,
-    order: list[int],
-) -> list[tuple[list[int], list[int]]]:
-    """Return (train_idx, test_idx) pairs over the ordered rated list."""
-    splits: list[tuple[list[int], list[int]]] = []
-    if temporal:
-        n_test = min(n - 1, max(1, int(round(n * test_size))))
-        train_idx = order[:-n_test]
-        test_idx = order[-n_test:]
-        splits.append((train_idx, test_idx))
-    else:
-        kf = KFold(n_splits=n_splits, shuffle=True, random_state=random_state)
-        for train_pos, test_pos in kf.split(np.asarray(order)):
-            splits.append(([order[i] for i in train_pos], [order[i] for i in test_pos]))
-    return splits
+def rank(candidates: list[CachedMedia], scores: list[float]) -> list[int]:
+    # Stable ties preserve the same catalog order used by recommend().
+    return [m.id for m, _ in sorted(zip(candidates, scores, strict=True), key=lambda p: -p[1])]
 
 
 def evaluate(
@@ -117,170 +38,168 @@ def evaluate(
     test_size: float = 0.2,
     n_splits: int = 5,
     temporal: bool = False,
+    franchise: bool = False,
     models: list[str] | None = None,
     random_state: int = 42,
+    personalized: bool = True,
+    semantic: str | None = None,
+    diversity: float = 0.0,
 ) -> EvaluationReport:
-    """Evaluate prediction accuracy with hold-out validation.
-
-    Args:
-        username: AniList username.
-        cache_manager: Cache manager with synced entries + catalog.
-        test_size: Fraction of rated anime held out (temporal split only).
-        n_splits: Number of CV folds (random split only).
-        temporal: If True, train on older anime and predict newer ones
-            (single split ordered by release year). Otherwise random KFold.
-        models: Regressor names to compare (default: all of REGRESSORS).
-        random_state: Seed for the random split.
-
-    Returns:
-        EvaluationReport with per-model RMSE/MAE, a mean-rating baseline,
-        and pooled hit rates across evaluated models.
-    """
+    if not 0 <= diversity <= 1:
+        raise ValueError("Diversity must be between 0 and 1.")
+    names = list(dict.fromkeys(models or REGRESSORS))
+    for name in names:
+        validate_model(name)
     entries = cache_manager.load_user_entries(username)
-    catalog = cache_manager.training_media(entries)
-    media_by_id = {m.id: m for m in catalog}
-
-    rated = [e for e in entries if e.is_rated and e.media_id in media_by_id]
-    dropped = [e for e in entries if e.is_negative_signal]
-    if len(rated) < 3:
-        raise ValueError(
-            f"Not enough rated anime to evaluate ({len(rated)} rated). "
-            "Rate more anime and re-train."
-        )
-    if not catalog:
-        raise ValueError("No catalog. Run 'miraiq catalog' first.")
-
-    model_names = models or list(REGRESSORS)
-    unknown = [m for m in model_names if m not in REGRESSORS]
-    if unknown:
-        raise ValueError(f"Unknown models: {unknown}. Choose from {list(REGRESSORS)}.")
-
-    # Order rated anime by release year (missing years last).
-    def year_key(entry: CachedUserEntry) -> float:
-        media = media_by_id.get(entry.media_id)
-        return float(media.season_year) if media and media.season_year else float("inf")
-
-    order = sorted(range(len(rated)), key=lambda i: year_key(rated[i]))
-
-    splits = _split_indices(
-        len(rated),
+    catalog = cache_manager.catalog()
+    matched = [e for e in entries if e.media_id in catalog.media]
+    groups = franchise_groups(catalog.media) if franchise else None
+    folds = split_history(
+        matched,
         temporal=temporal,
+        groups=groups,
         test_size=test_size,
-        n_splits=min(n_splits, len(rated)),
+        n_splits=n_splits,
         random_state=random_state,
-        order=order,
     )
-
+    rated = sum(e.is_rated for e in matched)
+    used = len(folds[0].history) + len(folds[0].test) if temporal else rated
     report = EvaluationReport(
-        username=username,
-        n_rated=len(rated),
-        n_dropped=len(dropped),
-        n_catalog=len(catalog),
-        split="temporal" if temporal else "random",
+        username,
+        used,
+        sum(e.is_negative_signal for e in matched),
+        len(catalog.candidates),
+        "temporal" if temporal else "franchise" if franchise else "random",
+        missing=len(catalog.missing_ratings(entries)),
+        undated=rated - used,
+        personalized=personalized,
+        semantic=semantic,
+        diversity=diversity,
     )
+    # Include actual pool order and assignments, since both affect ranking and tie breaks.
+    inputs = sha256()
 
-    # Watched ids that should never be candidates (mirrors recommend()).
-    all_watched_ids = {e.media_id for e in entries}
+    def record(data: object) -> None:
+        inputs.update(orjson.dumps(data, option=orjson.OPT_SORT_KEYS | orjson.OPT_APPEND_NEWLINE))
 
-    baseline_rmses: list[float] = []
-    baseline_maes: list[float] = []
-    hit_rates: dict[int, list[float]] = {}
+    # Preserve fingerprints for older caches without activity fields.
+    record(
+        [
+            e.model_dump(exclude={k for k in ("repeat", "favourite") if not getattr(e, k)})
+            for e in entries
+        ]
+    )
+    record(catalog.candidates)
+    for m in sorted(catalog.for_user(entries), key=lambda x: x.id):
+        record(m.model_dump(exclude={"trending"} if m.trending is None else set()))
+    vectors = (
+        load_index(cache_manager, semantic, catalog.media, require_complete=True)
+        if semantic
+        else None
+    )
+    engine = RecommendationEngine(cache_manager)
+    families = groups or franchise_groups(catalog.media)
+    for index, fold in enumerate(folds):
+        train = [e for e in fold.history if e.is_rated or e.is_negative_signal]
+        training_media = [catalog.media[e.media_id] for e in train]
+        test_media = [catalog.media[e.media_id] for e in fold.test]
+        actual = np.array([e.score for e in fold.test])
+        mean = float(np.mean([e.score for e in train if e.score is not None and e.score > 0]))
+        engine.set_history(fold.history, catalog, vectors=vectors)
+        candidates = engine.candidates(RecommendationFilters(include_planning=True))
+        eligible = {m.id for m in candidates}
+        liked = {
+            e.media_id
+            for e in fold.test
+            if e.media_id in eligible
+            and not e.is_negative_signal
+            and e.score is not None
+            and e.score >= 7
+            and e.score > mean
+        }
+        record(
+            [
+                [e.media_id for e in fold.history],
+                [m.id for m in test_media],
+                [m.id for m in candidates],
+                sorted(liked),
+            ]
+        )
 
-    for fold, (train_pos, test_pos) in enumerate(splits):
-        train_entries = [rated[i] for i in train_pos] + [e for e in dropped if not e.is_rated]
-        test_entries = [rated[i] for i in test_pos]
-        test_ids = {e.media_id for e in test_entries}
+        def community(m: CachedMedia, fallback: float = mean) -> float:
+            return fallback if m.community_score is None else m.community_score
 
-        # Baseline: predict the mean training rating for everything.
-        train_scores = [e.score for e in train_entries if e.is_rated and e.score is not None]
-        baseline_pred = float(np.mean(train_scores)) if train_scores else 5.0
-        test_scores = [e.score for e in test_entries if e.score is not None]
-        if test_scores:
-            baseline_rmses.append(
-                float(np.sqrt(np.mean((np.array(test_scores) - baseline_pred) ** 2)))
-            )
-            baseline_maes.append(float(np.mean(np.abs(np.array(test_scores) - baseline_pred))))
-
-        excluded = all_watched_ids - test_ids
-        candidate_media = [m for m in catalog if m.id not in excluded]
-
-        for model_name in model_names:
-            model = _train_on(train_entries, catalog, REGRESSORS[model_name])
-            if model is None:
-                continue
-
-            # Accuracy on held-out scores.
-            preds: list[float] = []
-            trues: list[float] = []
-            for entry in test_entries:
-                if entry.score is None:
-                    continue
-                media = media_by_id.get(entry.media_id)
-                if media is None:
-                    # Held-out anime not in the catalog: cannot score it.
-                    continue
-                preds.append(model.predict(media))
-                trues.append(entry.score)
-
-            if preds:
-                rmse = float(np.sqrt(np.mean((np.array(preds) - np.array(trues)) ** 2)))
-                mae = float(np.mean(np.abs(np.array(preds) - np.array(trues))))
-                report.fold_scores.append(
-                    FoldScore(
-                        model=model_name,
-                        fold=fold,
-                        n_train=len(train_entries),
-                        n_test=len(test_entries),
-                        rmse=rmse,
-                        mae=mae,
+        report.baselines.extend(
+            [
+                score_fold("mean", index, len(train), actual, [mean] * len(actual), [], liked),
+                score_fold(
+                    "community",
+                    index,
+                    len(train),
+                    actual,
+                    [community(m) for m in test_media],
+                    rank(candidates, [community(m) for m in candidates]),
+                    liked,
+                ),
+                score_fold(
+                    "popularity",
+                    index,
+                    len(train),
+                    actual,
+                    None,
+                    rank(candidates, [m.popularity or 0 for m in candidates]),
+                    liked,
+                ),
+            ]
+        )
+        matches = (
+            [engine.neighbors(m, personalized=personalized) for m in candidates] if liked else []
+        )
+        activity = [engine.activity(m) for m in candidates] if liked else []
+        for name in names:
+            choice = None
+            if name == "auto":
+                # Inner folds must never see this outer fold's test ratings.
+                choice = select_model(train, training_media, {"personalized": personalized})
+                factory = selected_factory(choice)
+                report.selections.append(choice)
+            else:
+                factory = REGRESSORS[name]
+            model = TasteModel(regressor_factory=factory, personalized=personalized)
+            model.train(train, training_media, min_ratings=1, diagnostics=False)
+            ranked = []
+            if liked:
+                predictions = model.predict_batch(candidates)
+                scores = [
+                    round(
+                        min(10.0, max(0.0, adjusted_score(raw, neighbors, model.profile) + delta)),
+                        2,
                     )
+                    for raw, neighbors, delta in zip(predictions, matches, activity, strict=True)
+                ]
+                order = engine.diverse_order(candidates, scores, 50, diversity, families)
+                ranked = [candidates[i].id for i in order]
+                if len(ranked) > 1:
+                    distances = [
+                        1 - resemblance(catalog.media[a], catalog.media[b])
+                        for i, a in enumerate(ranked[:10])
+                        for b in ranked[:i]
+                    ]
+                    report.variety.setdefault(name, []).append(float(np.mean(distances)))
+            test_predictions = model.predict_batch(test_media)
+            if choice is not None:
+                check_ranges(
+                    report.calibration, choice.get("calibration", []), actual, test_predictions
                 )
-
-            # Ranking: would held-out anime appear in top-N recommendations?
-            if candidate_media and model.pipeline is not None:
-                candidate_preds = model.predict_batch(candidate_media)
-                ranked = sorted(
-                    zip(candidate_media, candidate_preds, strict=False),
-                    key=lambda pair: pair[1],
-                    reverse=True,
-                )
-                for n in HIT_AT:
-                    top_n_ids = {m.id for m, _ in ranked[:n]}
-                    hits = len(test_ids & top_n_ids)
-                    hit_rates.setdefault(n, []).append(hits / max(len(test_ids), 1))
-
-    # Average hit rates across folds.
-    report.hit_rate_at_n = {n: float(np.mean(vals)) for n, vals in hit_rates.items()}
-    if baseline_rmses:
-        report.baseline_rmse = float(np.mean(baseline_rmses))
-        report.baseline_mae = float(np.mean(baseline_maes))
-    return report
-
-
-def format_report(report: EvaluationReport) -> str:
-    """Render the report as a human-readable string."""
-    lines: list[str] = []
-    lines.append(f"Offline evaluation for {report.username}")
-    lines.append(
-        f"  rated={report.n_rated}  dropped={report.n_dropped}  "
-        f"catalog={report.n_catalog}  split={report.split}"
-    )
-    if report.fold_scores:
-        lines.append(
-            f"  baseline (mean rating) RMSE={report.baseline_rmse:.3f}  "
-            f"MAE={report.baseline_mae:.3f}"
-        )
-        lines.append("  model            RMSE   MAE   folds")
-        for model, stats in report.summary.items():
-            marker = " *" if model == report.best_model else ""
-            lines.append(
-                f"  {model:<16} {stats['rmse']:.3f} {stats['mae']:.3f} {stats['folds']}{marker}"
+            report.fold_scores.append(
+                score_fold(name, index, len(train), actual, test_predictions, ranked, liked)
             )
-        lines.append(f"  best model: {report.best_model}")
-    if report.hit_rate_at_n:
-        hits = "  ".join(
-            f"@{n}={report.hit_rate_at_n[n]:.2f}" for n in sorted(report.hit_rate_at_n)
-        )
-        lines.append(f"  hit rate: {hits}  (fraction of held-out anime in top-N predictions)")
-    lines.append("  * = lowest RMSE")
-    return "\n".join(lines)
+    report.protocol = {
+        "version": 1,
+        "split": report.split,
+        "folds": len(folds),
+        "seed": None if temporal else random_state,
+        "test_size": test_size if temporal else None,
+        "inputs": inputs.hexdigest(),
+    }
+    return report
