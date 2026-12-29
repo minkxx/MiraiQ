@@ -275,7 +275,7 @@ class MediaListEntry(BaseModel):
     id: int
     mediaId: int
     status: str | None = None  # Can be standard status, custom list name, or null
-    score: float | None = None  # Raw score from AniList (1-5 for POINT_5, 1-100 for POINT_100)
+    score: float | None = Field(default=None, ge=0, le=10)
     progress: int = 0
     progressVolumes: int | None = 0
     repeat: int = 0
@@ -286,14 +286,6 @@ class MediaListEntry(BaseModel):
     completedAt: FuzzyDate | None = None
     updatedAt: int | None = None
     media: Media | None = None
-
-    @property
-    def personal_rating(self) -> float | None:
-        """Convert AniList score to 0-10 scale."""
-        if self.score is not None:
-            # Score format is handled at sync time based on user's mediaListOptions
-            return self.score
-        return None
 
     @property
     def is_rated(self) -> bool:
@@ -337,6 +329,7 @@ class MediaListGroup(BaseModel):
 
 
 class MediaListCollection(BaseModel):
+    favourite_ids: set[int] = Field(default_factory=set)
     user: User
     lists: list[MediaListGroup] = Field(default_factory=list)
 

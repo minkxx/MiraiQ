@@ -22,31 +22,32 @@ class SyncEngine:
     async def sync_user(self, username: str, force: bool = False) -> CacheMetadata:
         self.store.user_path(username)  # Validate before sending any requests.
         async with AniListClient(self.rate_limiter) as client:
-            user = await client.get_user(username)
-            if not user:
-                raise ValueError(f"User '{username}' not found on AniList")
             collection = await client.get_user_list(username)
-        options = user.mediaListOptions
-        score_format = (options.scoreFormat if options else None) or "POINT_100"
+        user = collection.user
+        if user.name.casefold() != username.casefold():
+            raise ValueError("AniList returned a different user. Local list unchanged.")
         media = {}
         entries = {}
         for group in collection.lists:
             for entry in group.entries:
                 cached = entry_to_cached(entry)
-                if cached.score:
-                    if score_format == "POINT_5":
-                        cached.score *= 2
-                    elif score_format == "POINT_100":
-                        cached.score /= 10
+                cached.favourite = cached.media_id in collection.favourite_ids
+                if entry.media and entry.media.id != cached.media_id:
+                    raise ValueError("AniList returned mismatched anime IDs. Local list unchanged.")
                 entries[cached.media_id] = cached
                 if entry.media:
                     media[entry.media.id] = media_to_cached(entry.media)
+        if not entries and self.store.load_user_entries(username) and not force:
+            raise ValueError("Empty AniList response. Use sync --force to replace a nonempty list.")
+        catalog = self.store.merge_history(media)
+        missing = catalog.missing_ratings(list(entries.values()))
         metadata = CacheMetadata(
             username=username,
             user_id=user.id,
             synced_at=datetime.now().isoformat(),
             total_user_entries=len(entries),
-            total_cached_media=self.store.merge_history(media),
+            total_cached_media=len(catalog.candidates),
+            missing_ratings=sorted(missing),
         )
         self.store.save_user_entries(username, list(entries.values()))
         self.store.save_metadata(metadata)
@@ -62,8 +63,8 @@ class SyncEngine:
                 page = await client.get_popular_anime(
                     page=page_num, per_page=50, exclude_genres=self.EXCLUDE_GENRES
                 )
-                if not page.media:
-                    break
+                if page.pageInfo.currentPage != page_num or not page.media:
+                    raise ValueError("Incomplete catalog response. Existing catalog unchanged.")
                 for anime in page.media:
                     if not anime.isAdult:
                         items[anime.id] = media_to_cached(anime)
@@ -74,7 +75,7 @@ class SyncEngine:
                 page_num += 1
         if not items:
             raise ValueError("AniList returned no candidates. Existing catalog unchanged.")
-        self.store.replace_candidates(list(items.values()))
+        self.store.replace_candidates(list(items.values()), requested=limit)
         return CacheMetadata(
             username="__global__",
             user_id=0,

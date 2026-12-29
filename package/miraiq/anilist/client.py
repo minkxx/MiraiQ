@@ -105,7 +105,20 @@ class AniListClient:
             {"userName": username, "type": "ANIME"},
         )
         if data.get("MediaListCollection"):
-            return MediaListCollection(**data["MediaListCollection"])
+            raw = data["MediaListCollection"]
+            collection = MediaListCollection(**raw)
+            page = ((raw.get("user") or {}).get("favourites") or {}).get("anime")
+            number = 1
+            while page:
+                collection.favourite_ids.update(node["id"] for node in page["nodes"] if node)
+                if not page["pageInfo"]["hasNextPage"]:
+                    break
+                number += 1
+                extra = await self._execute(
+                    queries.FAVOURITES_QUERY, {"id": collection.user.id, "page": number}
+                )
+                page = extra["User"]["favourites"]["anime"]
+            return collection
         raise ValueError(f"No AniList collection returned for {username}.")
 
     async def get_popular_anime(
@@ -167,6 +180,7 @@ def media_to_cached(media: Media) -> CachedMedia:
         all_studios=media.all_studios,
         average_score=media.averageScore,
         popularity=media.popularity,
+        trending=media.trending,
         favourites=media.favourites,
         is_adult=media.isAdult,
         source=media.source.value if media.source else None,
@@ -185,8 +199,9 @@ def entry_to_cached(entry: MediaListEntry) -> CachedUserEntry:
         id=entry.id,
         media_id=entry.mediaId,
         status=entry.status if entry.status is not None else "",
-        score=entry.personal_rating,
+        score=entry.score,
         progress=entry.progress,
+        repeat=entry.repeat,
         started_at=entry.startedAt.model_dump() if entry.startedAt else None,
         completed_at=entry.completedAt.model_dump() if entry.completedAt else None,
         updated_at=entry.updatedAt,

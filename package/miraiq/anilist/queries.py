@@ -49,14 +49,17 @@ USER_LIST_QUERY = (
     """
 query ($userName: String, $type: MediaType, $status: MediaListStatus) {
     MediaListCollection(userName: $userName, type: $type, status: $status) {
-        user { id name }
+        user {
+            id name
+            favourites { anime(page: 1, perPage: 50) { pageInfo { hasNextPage } nodes { id } } }
+        }
         lists {
             status
             entries {
                 id
                 mediaId
                 status
-                score
+                score(format: POINT_10_DECIMAL)
                 progress
                 progressVolumes
                 repeat
@@ -94,3 +97,11 @@ query (
 """
     + ANIME_FIELDS
 )
+
+FAVOURITES_QUERY = """
+query ($id: Int!, $page: Int!) {
+    User(id: $id) {
+        favourites { anime(page: $page, perPage: 50) { pageInfo { hasNextPage } nodes { id } } }
+    }
+}
+"""
