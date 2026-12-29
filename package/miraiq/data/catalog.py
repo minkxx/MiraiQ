@@ -13,6 +13,14 @@ from .records import CachedMedia, CachedUserEntry
 class Catalog:
     media: dict[int, CachedMedia] = field(default_factory=dict)
     candidates: list[int] = field(default_factory=list)
+    requested: int | None = None
+
+    def missing_ratings(self, entries: list[CachedUserEntry]) -> set[int]:
+        return {e.media_id for e in entries if e.is_rated and e.media_id not in self.media}
+
+    def needs_expansion(self, default: int) -> bool:
+        # A successful fetch can be smaller than requested when AniList runs out of pages.
+        return not self.candidates or (self.requested is None and len(self.candidates) < default)
 
     @classmethod
     def load(cls, path: Path) -> Catalog:
@@ -22,18 +30,27 @@ class Catalog:
         # Original catalogs are arrays containing candidates only.
         rows = raw if isinstance(raw, list) else raw["media"]
         media = {item.id: item for item in map(CachedMedia.model_validate, rows)}
-        return cls(media, list(media) if isinstance(raw, list) else raw["candidates"])
+        if isinstance(raw, list):
+            return cls(media, list(media))
+        ids = list(dict.fromkeys(raw["candidates"]))
+        valid = [i for i in ids if i in media]
+        return cls(media, valid, raw.get("requested") if len(ids) == len(valid) else None)
 
     def save(self, path: Path) -> None:
         write(
             path,
-            {"candidates": self.candidates, "media": [m.model_dump() for m in self.media.values()]},
+            {
+                "requested": self.requested,
+                "candidates": self.candidates,
+                "media": [m.model_dump() for m in self.media.values()],
+            },
         )
 
-    def replace_candidates(self, items: list[CachedMedia]) -> None:
+    def replace_candidates(self, items: list[CachedMedia], requested: int | None = None) -> None:
         refreshed = {m.id: m for m in items}
         self.media.update(refreshed)
         self.candidates = list(refreshed)
+        self.requested = requested
 
     def recommendations(self) -> list[CachedMedia]:
         return [self.media[i] for i in self.candidates]

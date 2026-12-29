@@ -29,6 +29,7 @@ class CachedMedia(BaseModel):
     all_studios: list[str] = Field(default_factory=list)
     average_score: int | None = None
     popularity: int | None = None
+    trending: int | None = None
     favourites: int | None = None
     is_adult: bool = False
     source: str | None = None
@@ -56,6 +57,8 @@ class CachedUserEntry(BaseModel):
     status: str
     score: float | None = None  # 0-10
     progress: int = 0
+    repeat: int = 0
+    favourite: bool = False
     started_at: dict | None = None
     completed_at: dict | None = None
     updated_at: int | None = None
@@ -75,6 +78,7 @@ class CacheMetadata(BaseModel):
     synced_at: str
     total_user_entries: int
     total_cached_media: int
+    missing_ratings: list[int] = Field(default_factory=list)
     model_version: str = "1.0"
     anilist_api_version: str = "2024-01-01"
 
@@ -98,8 +102,13 @@ class RecommendationResult(BaseModel):
 
     media: CachedMedia
     predicted_score: float
+    rank: int | None = None
+    rating_estimate: float | None = None
+    rating_interval: dict | None = None
+    taste_matches: list[tuple[str, float]] = Field(default_factory=list)
     community_score: float | None
     score_difference: float  # predicted - community
+    activity_adjustment: float = 0.0
     is_planning: bool = False
     is_sequel_without_prequel: bool = False
     prequel_title: str | None = None
@@ -140,6 +149,7 @@ class RecommendationResult(BaseModel):
             "average_score": avg_score,
             "community_score": round(avg_score / 10.0, 2) if avg_score is not None else None,
             "popularity": m.get("popularity"),
+            "trending": m.get("trending"),
             "favourites": m.get("favourites"),
             "is_adult": m.get("is_adult"),
             "source": m.get("source"),
@@ -151,8 +161,13 @@ class RecommendationResult(BaseModel):
             "relations": m.get("relations"),
             # --- prediction ---
             "predicted_score": self.predicted_score,
+            "rank": self.rank,
+            "rating_estimate": self.rating_estimate,
+            "rating_interval": self.rating_interval,
+            "taste_matches": self.taste_matches,
             "community_score_pred": self.community_score,
             "score_difference": self.score_difference,
+            "activity_adjustment": self.activity_adjustment,
             "is_planning": self.is_planning,
             "is_sequel_without_prequel": self.is_sequel_without_prequel,
             "prequel_title": self.prequel_title,
