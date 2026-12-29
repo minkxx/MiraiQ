@@ -15,13 +15,9 @@ class RecommendService(BaseService):
 
         model_name = payload.get("model_name") or available[0]
         if model_name not in available:
-            raise ValueError(
-                f"Model '{model_name}' not available. Available: {available}"
-            )
+            raise ValueError(f"Model '{model_name}' not available. Available: {available}")
 
-        engine = load_engine(
-            username, cache_dir=self.cache_dir, model_name=model_name
-        )
+        engine = load_engine(username, cache_dir=self.cache_dir, model_name=model_name)
         filters = RecommendationFilters(
             include_genres=payload.get("include_genres"),
             exclude_genres=payload.get("exclude_genres"),
@@ -29,9 +25,7 @@ class RecommendService(BaseService):
             exclude_tags=payload.get("exclude_tags"),
             min_tag_rank=int(payload.get("min_tag_rank", 50)),
             include_planning=bool(payload.get("include_planning", True)),
-            hide_sequels_without_prequel=not bool(
-                payload.get("show_sequels", False)
-            ),
+            hide_sequels_without_prequel=not bool(payload.get("show_sequels", False)),
             sort_by=payload.get("sort_by", "predicted"),
             limit=int(payload.get("limit", 20)),
         )

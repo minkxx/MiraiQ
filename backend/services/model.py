@@ -12,9 +12,7 @@ class ModelService(BaseService):
     def train(self, username: str, payload: dict[str, Any]) -> dict[str, Any]:
         model_name = payload.get("model_name", "gbr")
         if model_name not in REGRESSORS:
-            raise ValueError(
-                f"Unknown model '{model_name}'. Choose from {list(REGRESSORS)}."
-            )
+            raise ValueError(f"Unknown model '{model_name}'. Choose from {list(REGRESSORS)}.")
 
         model_obj, metrics = train_model(
             username,
@@ -34,18 +32,14 @@ class ModelService(BaseService):
             "cv_rmse": metrics.get("cv_rmse"),
             "n_samples": metrics["n_samples"],
             "n_features": metrics["n_features"],
-            "taste_drivers": [
-                d.model_dump() for d in model_obj.get_taste_drivers(top_k=12)
-            ],
+            "taste_drivers": [d.model_dump() for d in model_obj.get_taste_drivers(top_k=12)],
         }
 
     def evaluate(self, username: str, payload: dict[str, Any]) -> dict[str, Any]:
         models = payload.get("models") or list(REGRESSORS)
         unknown = [m for m in models if m not in REGRESSORS]
         if unknown:
-            raise ValueError(
-                f"Unknown models: {unknown}. Choose from {list(REGRESSORS)}."
-            )
+            raise ValueError(f"Unknown models: {unknown}. Choose from {list(REGRESSORS)}.")
 
         report = evaluate(
             username,

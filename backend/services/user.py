@@ -16,9 +16,7 @@ class UserService(BaseService):
 
     def sync(self, username: str, payload: dict[str, Any]) -> dict[str, Any]:
         force = bool(payload.get("force", False))
-        metadata = self.run_async(
-            run_sync(username, cache_dir=self.cache_dir, force=force)
-        )
+        metadata = self.run_async(run_sync(username, cache_dir=self.cache_dir, force=force))
         return {
             "user_id": metadata.user_id,
             "total_user_entries": metadata.total_user_entries,
@@ -27,7 +25,5 @@ class UserService(BaseService):
 
     def catalog(self, payload: dict[str, Any]) -> dict[str, Any]:
         limit = int(payload.get("limit", 2000))
-        metadata = self.run_async(
-            run_fetch_catalog(cache_dir=self.cache_dir, limit=limit)
-        )
+        metadata = self.run_async(run_fetch_catalog(cache_dir=self.cache_dir, limit=limit))
         return {"total_cached_media": metadata.total_cached_media}
