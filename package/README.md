@@ -4,10 +4,10 @@ MiraiQ learns from your AniList ratings and ranks anime locally. Python 3.10 or 
 
 ## Quick start
 
-From the repository root, install the package and replace NAME with your AniList username.
+Install MiraiQ from PyPI and replace NAME with your AniList username.
 
 ```sh
-python -m pip install -e ./package
+python -m pip install --upgrade miraiq
 miraiq recommend NAME
 ```
 
@@ -43,6 +43,8 @@ A missing rated title triggers a list repair. If AniList cannot return its metad
 
 Training, recommendations, explanations and taste reports default to `auto`. To choose a specific model, pass `--model` on that command. Built-in choices are `gbr`, `hist_gbr`, `random_forest`, `extra_trees`, `elastic_net` and `ridge`. Use `miraiq COMMAND --help` for filters and advanced options.
 
+Use `miraiq sync NAME --profile-only` to refresh the avatar and banner of a synced profile without replacing the list. Run `miraiq info NAME` to see the cached image URLs.
+
 ## Discovery and feedback
 
 | Command | What changes |
@@ -72,10 +74,10 @@ Use `miraiq evaluate NAME --auto --diversity 0.35` to check precision and mean p
 
 ## Synopsis similarity
 
-After syncing the catalog, build an index from the repository root. Only index builds need the optional dependencies.
+After syncing the catalog, build an index. Only index builds need the optional dependencies.
 
 ```sh
-python -m pip install -e './package[semantic]'
+python -m pip install 'miraiq[semantic]'
 miraiq embed
 miraiq recommend NAME --semantic minilm
 miraiq explain NAME 123 --semantic minilm
@@ -111,10 +113,10 @@ Each fold learns its features from the training history. MiraiQ collects each re
 
 MiraiQ refits the winning model or ensemble on the complete training history. It saves the result under `auto` without changing explicitly named models. Run `miraiq info NAME` to see the winner and any ensemble weights. An explicit choice such as `--model ridge` bypasses selection.
 
-The next recommendation updates older automatic selections once. After that, MiraiQ reuses the saved selection until the training inputs or installed candidates change, or you request retraining. To add CatBoost, LightGBM and XGBoost, install the optional dependencies from the repository root and repeat selection.
+The next recommendation updates older automatic selections once. After that, MiraiQ reuses the saved selection until the training inputs or installed candidates change, or you request retraining. To add CatBoost, LightGBM and XGBoost, install the optional dependencies and repeat selection.
 
 ```sh
-python -m pip install -e './package[boosting]'
+python -m pip install 'miraiq[boosting]'
 miraiq train NAME
 ```
 
@@ -202,9 +204,10 @@ Original array catalogs are read directly and converted on the next sync or cata
 | `cli/` | Command arguments, terminal output and errors |
 | `cache/` | Compatibility with the original backend import |
 
-Run the offline tests from the repository root after installing the package.
+To develop locally, install the editable package and run the offline tests from the repository root.
 
 ```sh
+python -m pip install -e ./package
 python -m unittest discover -s package/tests -v
 ```
 
