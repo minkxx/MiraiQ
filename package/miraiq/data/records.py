@@ -75,6 +75,8 @@ class CachedUserEntry(BaseModel):
 class CacheMetadata(BaseModel):
     username: str
     user_id: int
+    avatar_url: str | None = None
+    banner_url: str | None = None
     synced_at: str
     total_user_entries: int
     total_cached_media: int

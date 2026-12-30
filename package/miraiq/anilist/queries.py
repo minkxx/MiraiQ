@@ -38,6 +38,7 @@ query ($userName: String) {
         id
         name
         avatar { large medium }
+        bannerImage
         about
         siteUrl
         mediaListOptions { scoreFormat rowOrder }
@@ -51,6 +52,8 @@ query ($userName: String, $type: MediaType, $status: MediaListStatus) {
     MediaListCollection(userName: $userName, type: $type, status: $status) {
         user {
             id name
+            avatar { large medium }
+            bannerImage
             favourites { anime(page: 1, perPage: 50) { pageInfo { hasNextPage } nodes { id } } }
         }
         lists {

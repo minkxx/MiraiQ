@@ -74,6 +74,34 @@ class Workflow(unittest.TestCase):
             raise AssertionError(result.output) from result.exception
         return result.output
 
+    def test_profile_artwork_and_profile_only_refresh(self):
+        payload = {
+            "MediaListCollection": {
+                "user": {
+                    "id": 1,
+                    "name": "Alice",
+                    "avatar": {"medium": "avatar-medium"},
+                    "bannerImage": "banner",
+                },
+                "lists": [],
+            }
+        }
+        with patch.object(AniListClient, "_execute", return_value=payload) as network:
+            self.cli("sync", "Alice")
+            self.assertEqual(network.await_count, 1)
+        self.assertIn("avatar-medium", self.cli("info", "Alice"))
+        before = self.store.load_metadata("Alice")
+        assert before is not None
+        self.assertEqual(before.banner_url, "banner")
+        user = {"id": 1, "name": "Alice", "avatar": {"large": "avatar-new"}}
+        with patch.object(AniListClient, "_execute", return_value={"User": user}):
+            self.cli("sync", "Alice", "--profile-only")
+        after = self.store.load_metadata("Alice")
+        assert after is not None
+        self.assertEqual(after.synced_at, before.synced_at)
+        self.assertEqual(after.avatar_url, "avatar-new")
+        self.assertIsNone(after.banner_url)
+
     def test_bootstrap_and_offline_reuse(self):
         with patch.object(AniListClient, "_execute", side_effect=response) as network:
             output = self.cli("recommend", "Alice")

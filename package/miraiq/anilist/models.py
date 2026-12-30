@@ -310,9 +310,14 @@ class User(BaseModel):
     id: int
     name: str
     avatar: UserAvatar | None = None
+    bannerImage: str | None = None
     about: str | None = None
     siteUrl: str | None = None
     mediaListOptions: MediaListOptions | None = None
+
+    @property
+    def avatar_url(self) -> str | None:
+        return (self.avatar.large or self.avatar.medium) if self.avatar else None
 
 
 class PageInfo(BaseModel):

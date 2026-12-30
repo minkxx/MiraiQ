@@ -185,7 +185,11 @@ def media_to_cached(media: Media) -> CachedMedia:
         is_adult=media.isAdult,
         source=media.source.value if media.source else None,
         description=media.description,
-        cover_image=media.coverImage.extraLarge if media.coverImage else None,
+        cover_image=(
+            media.coverImage.extraLarge or media.coverImage.large or media.coverImage.medium
+            if media.coverImage
+            else None
+        ),
         banner_image=media.bannerImage,
         site_url=media.siteUrl,
         synonyms=media.synonyms,

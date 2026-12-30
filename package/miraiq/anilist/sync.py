@@ -19,6 +19,25 @@ class SyncEngine:
         self.store = cache_manager
         self.rate_limiter = rate_limiter or RateLimiter()
 
+    async def sync_profile(self, username: str) -> CacheMetadata:
+        """Refresh artwork without replacing the list or its sync timestamp."""
+        if not self.store.load_metadata(username):
+            raise ValueError(f"Run 'miraiq sync {username}' first.")
+        async with AniListClient(self.rate_limiter) as client:
+            user = await client.get_user(username)
+        metadata = self.store.load_metadata(username)
+        if (
+            not metadata
+            or not user
+            or user.id != metadata.user_id
+            or user.name.casefold() != username.casefold()
+        ):
+            raise ValueError("AniList profile did not match the cached user.")
+        metadata.avatar_url = user.avatar_url
+        metadata.banner_url = user.bannerImage
+        self.store.save_metadata(metadata)
+        return metadata
+
     async def sync_user(self, username: str, force: bool = False) -> CacheMetadata:
         self.store.user_path(username)  # Validate before sending any requests.
         async with AniListClient(self.rate_limiter) as client:
@@ -44,6 +63,8 @@ class SyncEngine:
         metadata = CacheMetadata(
             username=username,
             user_id=user.id,
+            avatar_url=user.avatar_url,
+            banner_url=user.bannerImage,
             synced_at=datetime.now().isoformat(),
             total_user_entries=len(entries),
             total_cached_media=len(catalog.candidates),

@@ -97,6 +97,13 @@ class DataStore:
         path = self.user_path(username) / "metadata.json"
         return CacheMetadata.model_validate(read(path)) if path.exists() else None
 
+    def profile(self, username: str) -> dict[str, str | None]:
+        metadata = self.load_metadata(username)
+        return {
+            "avatar_url": metadata.avatar_url if metadata else None,
+            "banner_url": metadata.banner_url if metadata else None,
+        }
+
     def training_info(self, username: str, model_name: str | None = None) -> dict:
         return Artifacts(self.cache_dir, username).training_info(model_name)
 
@@ -153,6 +160,8 @@ class DataStore:
             "metadata": bool(metadata),
             "model": bool(models),
             "available_models": models,
+            "avatar_url": metadata.avatar_url if metadata else None,
+            "banner_url": metadata.banner_url if metadata else None,
             "synced_at": metadata.synced_at if metadata else None,
             "total_user_entries": len(entries),
             "total_cached_media": len(catalog.candidates),

@@ -18,9 +18,19 @@ def sync(
     force: Annotated[
         bool, typer.Option("--force", "-f", help="Allow an empty list to replace existing entries.")
     ] = False,
+    profile_only: Annotated[
+        bool, typer.Option("--profile-only", help="Only update avatar and banner.")
+    ] = False,
 ):
     """Refresh a user's list and anime metadata from AniList."""
-    from miraiq.anilist.sync import run_sync
+    from miraiq.anilist.sync import SyncEngine, run_sync
+
+    if profile_only:
+        if force:
+            raise ValueError("Choose either --force or --profile-only.")
+        asyncio.run(SyncEngine(DataStore(cache_dir)).sync_profile(username))
+        console.print(f"Updated profile artwork for {username}.")
+        return
 
     with console.status(f"Syncing {username}…"):
         result = asyncio.run(run_sync(username, cache_dir, force=force))
@@ -54,6 +64,9 @@ def info(username: Username, cache_dir: CacheDir = None):
     console.print(
         f"{username}  {data['total_user_entries']} entries · {data['synced_at'] or 'no sync date'}"
     )
+    for label, key in (("Avatar", "avatar_url"), ("Banner", "banner_url")):
+        if data[key]:
+            console.print(f"{label:<11}{data[key]}", markup=False, soft_wrap=True)
     console.print(f"Ratings    {data['matched']}/{data['rated']} matched")
     models = []
     for name in data["available_models"]:
