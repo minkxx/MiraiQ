@@ -16,4 +16,5 @@ export default defineConfig({
 			"@": path.resolve(import.meta.dirname, "./src"),
 		},
 	},
+	server: { allowedHosts: ["gristle-identical-chowder.ngrok-free.dev"] },
 });
