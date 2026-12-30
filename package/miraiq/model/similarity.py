@@ -63,6 +63,7 @@ def similar_watched(
                 {
                     "watched_media_id": watched_media.id,
                     "watched_title": watched_media.display_title,
+                    "watched_cover_image": watched_media.cover_image,
                     "watched_score": entry.score,
                     **sim,
                 }

@@ -26,6 +26,10 @@ class DataStore:
     def benchmark_path(self, username: str, name: str) -> Path:
         return self.user_path(username) / "benchmarks" / f"{key(name)}.json"
 
+    def list_benchmarks(self, username: str) -> list[str]:
+        folder = self.user_path(username) / "benchmarks"
+        return sorted(path.stem for path in folder.glob("*.json") if path.is_file())
+
     def load_benchmark(self, username: str, name: str) -> dict:
         path = self.benchmark_path(username, name)
         if not path.is_file():
