@@ -1,0 +1,444 @@
+.filter-shade,
+.filter-dialog {
+	position: fixed;
+	z-index: 20;
+	inset: 0;
+}
+.filter-shade {
+	background: #06050ccc;
+	backdrop-filter: blur(7px);
+}
+.filter-dialog {
+	--pad: 26px;
+	margin: auto;
+	width: min(680px, 94vw);
+	height: min(660px, 92dvh);
+	background: #14141f;
+	color: var(--ink);
+	border-radius: 22px;
+	border: 1px solid #ffffff1c;
+	box-shadow: 0 28px 110px #0009;
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	overflow: hidden;
+	font-size: 14px;
+}
+.filter-dialog svg {
+	width: 17px;
+	height: 17px;
+}
+.filter-dialog
+	:is(
+		header,
+		footer,
+		h2,
+		button,
+		[role="tablist"],
+		.picker-tools,
+		.polarity,
+		.filter-search,
+		.picked,
+		.choices,
+		.year-fields,
+		.filter-switch
+	) {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.filter-dialog header,
+.filter-dialog footer {
+	padding: 18px var(--pad);
+}
+.filter-dialog header,
+.filter-switch {
+	justify-content: space-between;
+}
+.filter-dialog h2 {
+	font-size: 22px;
+	font-weight: 660;
+	letter-spacing: -0.04em;
+}
+.filter-dialog h2 svg {
+	width: 22px;
+	height: 22px;
+	color: var(--violet);
+	margin-right: 4px;
+}
+.filter-dialog button {
+	min-height: 38px;
+	border-radius: 10px;
+	justify-content: center;
+	font-weight: 520;
+}
+.filter-tabs {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr);
+	min-height: 0;
+	min-width: 0;
+}
+.filter-tabs [role="tablist"] {
+	padding: 0 var(--pad);
+	border-bottom: 1px solid var(--line);
+}
+.filter-tabs [role="tab"] {
+	position: relative;
+	flex: 1;
+	padding-bottom: 14px;
+	color: var(--dim);
+	border-radius: 2px;
+}
+.filter-tabs [role="tab"]:hover {
+	color: white;
+}
+.filter-tabs [role="tab"][aria-selected="true"] {
+	color: var(--violet);
+}
+.filter-tabs [role="tab"] i {
+	position: absolute;
+	inset: auto 0 -1px;
+	height: 2px;
+	background: var(--violet);
+}
+.filter-total {
+	background: #a882ff26;
+	color: #dac7ff;
+	display: inline-grid;
+	place-items: center;
+	min-width: 20px;
+	height: 20px;
+	padding: 0 5px;
+	border-radius: 7px;
+	font-weight: 650;
+	font-size: 12px;
+}
+.filter-tabs [role="tabpanel"] {
+	min-width: 0;
+	padding: 22px var(--pad);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	outline-offset: -3px;
+}
+.filter-dialog [hidden] {
+	display: none;
+}
+.picker-panel {
+	display: flex;
+	flex-direction: column;
+}
+.picker-panel > * {
+	flex-shrink: 0;
+}
+.picker-tools .filter-search {
+	flex: 1;
+	min-width: 0;
+	background: #0e0e17;
+	border: 1px solid var(--line);
+	height: 44px;
+	padding: 0 14px;
+	color: var(--dim);
+	border-radius: 11px;
+}
+.filter-search input {
+	width: 100%;
+	color: var(--ink);
+	min-width: 0;
+	outline: 0;
+}
+.picker-tools .polarity {
+	padding: 3px;
+	background: #09091099;
+	border-radius: 12px;
+	gap: 2px;
+}
+.polarity button {
+	padding: 0 13px;
+	color: var(--dim);
+	font-size: 13px;
+}
+.filter-dialog header button {
+	width: 38px;
+	color: var(--dim);
+	background: var(--soft);
+	border-radius: 50%;
+}
+.filter-dialog footer button {
+	color: var(--dim);
+	padding-inline: 14px;
+	min-height: 44px;
+}
+.polarity button[aria-pressed="true"] {
+	color: #dfceff;
+	background: #392c57;
+}
+.polarity button:last-child[aria-pressed="true"] {
+	background: #502637;
+	color: #ffabc1;
+}
+.filter-dialog .hint {
+	font-size: 13px;
+	color: var(--dim);
+	margin-top: 12px;
+	line-height: 1.5;
+}
+.picker-panel .picked {
+	margin-top: 14px;
+	max-height: 92px;
+	overflow: auto;
+	scrollbar-width: thin;
+}
+.filter-dialog :is(.picked, .choices) {
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 3px;
+	margin-inline: -3px;
+}
+.filter-dialog :is(.picked, .choices) button {
+	padding: 7px 13px;
+	border: 1px solid #ffffff18;
+	color: #d2d1df;
+	font-size: 13px;
+	background: var(--soft);
+	overflow-wrap: anywhere;
+	text-align: left;
+	gap: 5px;
+}
+.filter-dialog .picked button {
+	min-height: 34px;
+	padding: 5px 9px;
+}
+.filter-dialog .picked svg,
+.filter-dialog .choices svg {
+	width: 15px;
+	height: 15px;
+}
+.filter-dialog button[data-state="included"] {
+	color: #e2d0ff;
+	border-color: #b18bff88;
+	background: #ad83ff21;
+}
+.filter-dialog button[data-state="excluded"] {
+	color: #ffb0c4;
+	border-color: #ff8aad80;
+	background: #ff66901c;
+}
+.option-scroll {
+	margin: 16px -4px 0;
+	padding: 2px 6px 4px 4px;
+	min-height: 115px;
+	overflow: auto;
+	scrollbar-width: thin;
+	overscroll-behavior: contain;
+	flex: 1;
+}
+.option-scroll p {
+	padding: 24px 0;
+	color: var(--dim);
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+.filter-dialog .option-scroll p button {
+	margin: 10px auto;
+	color: var(--violet);
+}
+.settings-panel > * + * {
+	margin-top: 24px;
+}
+.settings-panel legend,
+.filter-slider {
+	font-weight: 600;
+}
+.settings-panel legend {
+	margin-bottom: 9px;
+}
+.filter-slider {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+	gap: 8px;
+}
+.filter-slider span {
+	color: var(--violet);
+	font-variant-numeric: tabular-nums;
+}
+.filter-slider input {
+	width: 100%;
+	grid-column: 1 / -1;
+	cursor: pointer;
+	height: 25px;
+}
+.picker-panel .filter-slider {
+	border-top: 1px solid var(--line);
+	padding-top: 14px;
+	margin-top: 12px;
+}
+.year-fields label {
+	flex: 1;
+	min-width: 0;
+	font-size: 13px;
+	color: var(--dim);
+}
+.year-fields input {
+	margin-top: 6px;
+	display: block;
+	width: 100%;
+	height: 42px;
+	padding-inline: 14px;
+	border: 1px solid var(--line);
+	background: #0e0e17;
+	border-radius: 9px;
+	color: var(--ink);
+	outline: 0;
+}
+.filter-dialog [role="alert"] {
+	margin-top: 8px;
+	font-size: 13px;
+	color: #ffb1c5;
+}
+.filter-switch {
+	min-height: 44px;
+	color: #dddbe9;
+	cursor: pointer;
+}
+.filter-switch input {
+	appearance: none;
+	flex: none;
+	width: 38px;
+	height: 22px;
+	padding: 3px;
+	background: #474757;
+	border-radius: 14px;
+	cursor: pointer;
+}
+.filter-search:focus-within,
+.year-fields input:focus {
+	border-color: var(--violet);
+	box-shadow: 0 0 0 3px #ae80ff20;
+}
+.year-fields input[aria-invalid="true"] {
+	border-color: #fb8ca6;
+}
+.filter-switch input:before {
+	content: "";
+	display: block;
+	width: 16px;
+	height: 16px;
+	background: white;
+	border-radius: 50%;
+}
+.filter-switch input:checked {
+	background: #9364ec;
+}
+.filter-switch input:checked:before {
+	transform: translateX(16px);
+}
+.filter-switch:has(:disabled) {
+	opacity: 0.7;
+	cursor: default;
+}
+.filter-dialog footer {
+	border-top: 1px solid var(--line);
+	background: #10101a;
+}
+.filter-dialog footer button:first-child {
+	margin-right: auto;
+	margin-left: -10px;
+}
+.filter-dialog footer button.primary {
+	font-weight: 650;
+	color: #170f29;
+	padding-inline: 19px;
+}
+.filter-dialog header button:hover,
+.filter-dialog footer button:where(:not(.primary)):hover {
+	background: #ffffff14;
+	color: white;
+}
+.filter-dialog :is(.picked, .choices) button:hover {
+	border-color: #e1d5ff8a;
+	filter: brightness(1.2);
+}
+@media (max-width: 600px) {
+	.filter-dialog {
+		--pad: 16px;
+		width: 100%;
+		height: 92dvh;
+		margin: auto 0 0;
+		border-radius: 20px 20px 0 0;
+	}
+	.filter-dialog header {
+		padding-block: 14px;
+	}
+	.filter-dialog footer {
+		padding: 12px var(--pad) max(12px, env(safe-area-inset-bottom));
+	}
+	.polarity button {
+		flex: 1;
+	}
+	.filter-dialog footer button,
+	.filter-dialog footer button.primary {
+		padding-inline: 10px;
+		font-size: 13px;
+	}
+	.filter-dialog [role="tablist"] {
+		gap: 3px;
+		padding-inline: 8px;
+	}
+	.filter-dialog [role="tab"] {
+		font-size: 13px;
+		gap: 3px;
+	}
+	.filter-dialog [role="tab"] svg {
+		display: none;
+	}
+	.filter-tabs [role="tabpanel"] {
+		padding-block: 16px;
+	}
+	.filter-dialog .picker-tools {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 12px;
+	}
+	.picker-tools .filter-search {
+		flex: none;
+	}
+	.filter-search input,
+	.year-fields input {
+		font-size: 16px;
+	}
+	.filter-dialog .choices button {
+		min-height: 40px;
+	}
+}
+@media (max-width: 360px) {
+	.filter-dialog footer svg {
+		display: none;
+	}
+	.filter-dialog footer {
+		gap: 3px;
+	}
+	.filter-total {
+		font-size: 10px;
+		min-width: 16px;
+		height: 16px;
+		padding: 0 3px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.filter-shade[data-state="open"] {
+		animation: filter-fade 0.18s ease-out;
+	}
+	.filter-dialog[data-state="open"],
+	.filter-tabs [role="tabpanel"][data-state="active"] {
+		animation: enter 0.2s ease-out;
+	}
+	.filter-switch input:before {
+		transition: transform 0.18s;
+	}
+}
+@keyframes filter-fade {
+	from {
+		opacity: 0;
+	}
+}

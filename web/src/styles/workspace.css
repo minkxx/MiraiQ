@@ -1,0 +1,64 @@
+:where(dialog) button {
+	min-height: 36px;
+}
+dialog :is(input:not([type="checkbox"], [type="range"]), select) {
+	background: #ffffff0a;
+	border: 1px solid #ffffff20;
+	max-width: 100%;
+	border-radius: 8px;
+	min-height: 40px;
+	padding-inline: 10px;
+}
+.lab-choice {
+	display: flex;
+	gap: 6px;
+	max-width: max-content;
+	padding: 4px;
+	border-radius: 12px;
+	background: var(--soft);
+}
+.lab-choice button {
+	border-radius: 9px;
+	color: var(--dim);
+	padding: 10px 20px;
+	font-size: 14px;
+}
+.lab-choice [aria-pressed="true"] {
+	background: #ac85ff25;
+	color: #e0d1ff;
+}
+dialog button:hover {
+	background-color: #a98bf62b;
+	color: white;
+}
+dialog input[type="checkbox"] {
+	width: 16px;
+	height: 16px;
+	vertical-align: middle;
+}
+body:has(dialog[open]) {
+	overflow: hidden;
+}
+dialog {
+	border: 1px solid var(--line);
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+}
+dialog[open],
+.menu {
+	animation: enter 0.2s ease-out;
+}
+dialog::backdrop {
+	backdrop-filter: blur(6px);
+}
+@keyframes enter {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+}
+.hero.placeholder {
+	justify-content: center;
+	align-items: center;
+	gap: 12px;
+}

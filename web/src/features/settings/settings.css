@@ -1,0 +1,304 @@
+.settings {
+	width: min(980px, 92%);
+	margin: 30px auto 100px;
+}
+.settings,
+.setting-confirm {
+	font-size: 14px;
+	overflow-wrap: anywhere;
+}
+.settings header,
+.setting-row,
+.setting-actions,
+.settings form,
+.settings button:where(:not(.recent-profiles button)),
+.setting-confirm button,
+.settings-pane > [role="status"],
+.settings-pane > [role="alert"] {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+}
+.settings header,
+.setting-row {
+	justify-content: space-between;
+	gap: 20px;
+}
+.settings h1 {
+	font-size: 34px;
+	letter-spacing: -0.05em;
+	font-weight: 680;
+}
+.settings h2,
+.setting-confirm h2 {
+	font-size: 20px;
+	font-weight: 620;
+	letter-spacing: -0.025em;
+}
+.settings h3,
+.settings legend {
+	font-size: 16px;
+	font-weight: 600;
+	letter-spacing: -0.015em;
+}
+.settings p,
+.setting-confirm p {
+	color: var(--dim);
+	line-height: 1.6;
+	margin-top: 4px;
+}
+.settings button:where(:not(.recent-profiles button, .primary)),
+.setting-confirm button {
+	min-height: 42px;
+	justify-content: center;
+	border: 1px solid var(--line);
+	background: var(--soft);
+	border-radius: 10px;
+	padding: 9px 14px;
+	font-weight: 520;
+}
+.settings svg {
+	width: 17px;
+	height: 17px;
+}
+.setting-row button,
+.settings header button {
+	flex: none;
+}
+.settings button:disabled {
+	opacity: 0.55;
+	cursor: wait;
+}
+.settings button:where(:not(.recent-profiles button, .primary)):hover,
+.setting-confirm button:hover {
+	background: #ffffff17;
+}
+.settings-layout {
+	margin-top: 22px;
+	display: grid;
+	grid-template-columns: 200px minmax(0, 1fr);
+	gap: 28px;
+	align-items: start;
+}
+.settings [role="tablist"] {
+	display: grid;
+	gap: 6px;
+}
+.settings [role="tablist"] button[role="tab"] {
+	justify-content: flex-start;
+	background: transparent;
+	border-color: transparent;
+	color: var(--dim);
+	gap: 12px;
+	min-height: 46px;
+}
+.settings [role="tablist"] button[role="tab"]:hover {
+	background: var(--soft);
+}
+.settings [role="tablist"] button[aria-selected="true"],
+.settings .setting-options button[aria-pressed="true"] {
+	color: #e0cdff;
+	background: #a77fff21;
+	border-color: #ae87ff4d;
+}
+.settings [role="tabpanel"],
+.setting-confirm {
+	background: #15151f;
+	padding: clamp(16px, 2.4vw, 26px);
+	border: 1px solid var(--line);
+	border-radius: 18px;
+	animation: enter 0.18s ease-out;
+}
+.settings [role="tabpanel"] > .identity {
+	min-height: 150px;
+}
+.settings dl {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	padding: 14px 0;
+	text-align: center;
+	margin-top: 18px;
+	background: #0e0e16;
+	border-radius: 12px;
+}
+.settings dl div + div {
+	border-left: 1px solid var(--line);
+}
+.settings dt {
+	color: var(--dim);
+	font-size: 13px;
+}
+.settings dd {
+	font-size: 21px;
+	font-weight: 620;
+	font-variant-numeric: tabular-nums;
+}
+.setting-row,
+.setting-divider,
+.settings fieldset {
+	border-top: 1px solid var(--line);
+	margin-top: 22px;
+	padding-top: 22px;
+}
+.settings .identity + .setting-row {
+	border: 0;
+	padding-top: 0;
+}
+.settings .recent-profiles {
+	margin-top: 16px;
+}
+.settings fieldset {
+	min-width: 0;
+	display: flow-root;
+}
+.settings legend {
+	float: left;
+	width: 100%;
+	margin-bottom: 4px;
+}
+.setting-options {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 8px;
+	margin-top: 14px;
+}
+.settings .layouts button {
+	flex-direction: column;
+	min-height: 96px;
+}
+.settings .layouts svg {
+	width: 25px;
+	height: 25px;
+}
+.settings form,
+.setting-actions {
+	align-items: end;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-top: 16px;
+}
+.settings label {
+	display: grid;
+	gap: 7px;
+	flex: 1;
+	min-width: min(180px, 100%);
+}
+.settings input,
+.settings select {
+	border-radius: 10px;
+	background: #0d0d15;
+	border: 1px solid #ffffff24;
+	height: 44px;
+	padding: 0 12px;
+	min-width: 0;
+	width: 100%;
+}
+.settings .setting-row .setting-danger,
+.setting-confirm button.setting-danger {
+	background: #fe63841c;
+	color: #ffafc2;
+	border-color: #fe638451;
+}
+.settings .setting-row .setting-danger:hover,
+.setting-confirm button.setting-danger:hover {
+	background: #fe638431;
+}
+.setting-shade {
+	position: fixed;
+	inset: 0;
+	background: #060611b0;
+	backdrop-filter: blur(6px);
+	z-index: 100;
+}
+.setting-confirm {
+	position: fixed;
+	inset: 0;
+	margin: auto;
+	height: fit-content;
+	max-height: 90dvh;
+	overflow: auto;
+	width: min(92%, 430px);
+	z-index: 101;
+}
+.setting-confirm h2 {
+	margin-top: 14px;
+}
+.setting-confirm .setting-actions {
+	justify-content: flex-end;
+	margin-top: 22px;
+}
+.settings-pane > :is([role="status"], [role="alert"]) {
+	margin-bottom: 14px;
+	padding: 12px 16px;
+	border-radius: 12px;
+	color: #d3c2ff;
+	background: #ab87ff17;
+}
+.settings [role="alert"] {
+	color: #ffb4c1;
+}
+.settings-pane > [role="alert"] {
+	background: #ff779814;
+}
+@media (max-width: 760px) {
+	.settings {
+		margin-top: 16px;
+	}
+	.settings-layout {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 14px;
+		margin-top: 14px;
+	}
+	.settings [role="tablist"] {
+		grid-template-columns: 1fr 1.35fr 1fr 1.2fr;
+		gap: 2px;
+	}
+	.settings [role="tablist"] button[role="tab"] {
+		flex-direction: column;
+		gap: 6px;
+		justify-content: center;
+		padding: 8px 4px;
+		white-space: nowrap;
+		font-size: 12px;
+	}
+	.settings h1 {
+		font-size: 28px;
+	}
+	.settings input,
+	.settings select {
+		font-size: 16px;
+	}
+}
+@media (max-width: 540px) {
+	.setting-row {
+		flex-direction: column;
+		align-items: start;
+		gap: 12px;
+	}
+	.setting-row button,
+	.settings form button,
+	.settings .setting-actions button {
+		width: 100%;
+	}
+	.settings dt {
+		font-size: 12px;
+	}
+	.settings dl div {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		padding-inline: 4px;
+	}
+	.settings .setting-options button[aria-pressed],
+	.settings header button:not(.primary) {
+		font-size: 13px;
+		padding-inline: 6px;
+		gap: 4px;
+	}
+	.settings .setting-options:not(.layouts) svg {
+		display: none;
+	}
+	.setting-options {
+		gap: 5px;
+	}
+}

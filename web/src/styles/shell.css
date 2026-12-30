@@ -1,0 +1,311 @@
+:root {
+	color-scheme: dark;
+	--ink: #faf9ff;
+	--dim: #aaa9bf;
+	--violet: #c1a7ff;
+	--soft: #ffffff0b;
+	--line: #ffffff16;
+	--surface: #16161f;
+}
+body {
+	color: var(--ink);
+	background: #0b0b12;
+}
+button,
+summary,
+select {
+	cursor: pointer;
+}
+button,
+a,
+select,
+input {
+	transition:
+		background-color 0.18s,
+		color 0.18s,
+		border-color 0.18s,
+		box-shadow 0.18s;
+	accent-color: var(--violet);
+}
+button:where(:active:not(:disabled)) {
+	scale: 0.98;
+}
+:focus-visible {
+	outline: 2px solid var(--violet);
+	outline-offset: 3px;
+}
+svg.lucide {
+	flex-shrink: 0;
+	stroke-width: 1.8;
+}
+.wrap {
+	width: min(1390px, 91%);
+	margin-inline: auto;
+}
+.brand,
+.account,
+.mast nav,
+.mast button,
+.primary,
+.welcome label,
+.welcome small {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+}
+.brand {
+	font-size: 1.55rem;
+	letter-spacing: -0.06em;
+	font-weight: 720;
+}
+.mast {
+	border-bottom: 1px solid var(--line);
+	background: #0d0d15;
+}
+.mast .wrap {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: 76px;
+	gap: 24px;
+}
+.mast nav {
+	height: 100%;
+	gap: clamp(18px, 3vw, 52px);
+}
+.mast nav button,
+.account {
+	position: relative;
+	height: 100%;
+	color: var(--dim);
+	font-size: 14px;
+	font-weight: 540;
+	white-space: nowrap;
+}
+.mast button[aria-current] svg {
+	color: var(--violet);
+}
+.mast nav span {
+	position: absolute;
+	inset: auto 0 0;
+	height: 2px;
+	background: var(--violet);
+}
+.account {
+	min-width: 0;
+	max-width: 180px;
+}
+button.primary {
+	border-radius: 10px;
+	justify-content: center;
+	background: var(--violet);
+	color: #170f29;
+	padding: 12px 19px;
+	font-size: 14px;
+	font-weight: 650;
+}
+button.primary:hover {
+	background: #d5c5ff;
+}
+.welcome {
+	min-height: 100svh;
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	background: #191630;
+}
+.scene {
+	object-fit: cover;
+	max-width: none;
+}
+.scene,
+.welcome:after {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	z-index: -2;
+}
+.welcome:after {
+	content: "";
+	z-index: -1;
+	background:
+		linear-gradient(
+			90deg,
+			#090919fa 0%,
+			#100e25e8 22%,
+			#120f29aa 42%,
+			transparent 72%
+		),
+		linear-gradient(0deg, #08081872, transparent 30%);
+}
+.welcome-inner {
+	width: min(84%, 1460px);
+	margin: auto;
+	min-height: 100svh;
+	display: grid;
+	align-items: center;
+	position: relative;
+	padding-block: 112px;
+}
+.welcome .brand {
+	position: absolute;
+	top: 5vh;
+	left: 0;
+	font-size: 28px;
+}
+.welcome h1 {
+	font-size: clamp(58px, 6.05vw, 112px);
+	font-weight: 700;
+	letter-spacing: -0.065em;
+	line-height: 1.045;
+}
+.welcome em {
+	font-style: normal;
+	color: var(--violet);
+}
+.welcome p {
+	max-width: 425px;
+	color: #d1cfe0;
+	font-size: clamp(16px, 1.32vw, 20px);
+	line-height: 1.55;
+	margin: 24px 0 32px;
+	text-wrap: pretty;
+}
+.welcome form {
+	display: flex;
+	gap: 6px;
+	padding: 6px;
+	border: 1px solid #ffffff35;
+	background: #141327ed;
+	border-radius: 16px;
+	max-width: 480px;
+	box-shadow: 0 14px 44px #0e0a2126;
+}
+.welcome form:focus-within {
+	border-color: var(--violet);
+}
+.welcome label {
+	padding-left: 12px;
+	color: var(--dim);
+	flex: 1;
+	min-width: 0;
+}
+.welcome input {
+	width: 100%;
+	min-width: 0;
+	color: white;
+	outline: none;
+}
+.welcome input::placeholder {
+	color: #a9a5be;
+}
+.welcome small {
+	margin-top: 18px;
+	color: #b8b5cc;
+	font-size: 13px;
+}
+.mast nav button:hover,
+.mast button[aria-current],
+.account:hover {
+	color: var(--ink);
+}
+:where(button):disabled {
+	cursor: wait;
+	opacity: 0.6;
+}
+@media (max-width: 850px) {
+	.mast nav {
+		position: fixed;
+		inset: auto 0 0;
+		z-index: 5;
+		height: auto;
+		background: #10101afa;
+		border-top: 1px solid var(--line);
+		justify-content: space-around;
+		gap: 0;
+		padding-bottom: env(safe-area-inset-bottom);
+	}
+	.mast nav button {
+		padding: 12px 2px;
+		flex-direction: column;
+		gap: 4px;
+		font-size: 12px;
+		flex: 1;
+	}
+	.mast nav span {
+		inset: 0 22% auto;
+	}
+	.mast .wrap {
+		height: 64px;
+	}
+	.mast ~ div {
+		padding-bottom: calc(74px + env(safe-area-inset-bottom));
+	}
+	.scene {
+		width: 134%;
+		left: -34%;
+	}
+}
+@media (max-width: 650px) {
+	.welcome-inner {
+		width: 88%;
+		align-items: end;
+		padding: 43svh 0 9svh;
+	}
+	.welcome .brand {
+		top: 26px;
+		font-size: 23px;
+	}
+	.scene {
+		height: 72%;
+		width: 245%;
+		left: -123%;
+	}
+	.welcome:after {
+		background: linear-gradient(
+			0deg,
+			#0b0a19 31%,
+			#0b0a19ed 40%,
+			#0b0a19a1 53%,
+			transparent 68%,
+			#10102650
+		);
+	}
+	.welcome h1 {
+		font-size: 10.7vw;
+	}
+	.welcome p {
+		font-size: 15px;
+		margin: 16px 0 22px;
+	}
+	.welcome form {
+		flex-direction: column;
+		background: transparent;
+		padding: 0;
+		border: none;
+		gap: 12px;
+	}
+	.welcome label {
+		height: 52px;
+		flex: auto;
+		border: 1px solid #ffffff29;
+		border-radius: 10px;
+		background: #ffffff0b;
+	}
+	.welcome label:focus-within {
+		border-color: var(--violet);
+	}
+	.welcome .primary {
+		height: 50px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		transition: none;
+		animation: none;
+		scroll-behavior: auto;
+	}
+}
