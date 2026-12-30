@@ -1,8 +1,5 @@
-from __future__ import annotations
-
-from backend.app import create_app
-
-app = create_app()
+from .app import app as app
+from .app import main
 
 if __name__ == "__main__":
-    app.run()
+    main()

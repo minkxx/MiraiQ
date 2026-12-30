@@ -20,9 +20,8 @@ First use syncs the list, prepares the shared catalog and trains a personal mode
 
 **Backend:**
 ```bash
-cd backend
-pip install -r requirements.txt
-python run.py
+python -m pip install -e ./package -r backend/requirements.txt
+python -m backend.run
 ```
 
 **Frontend:**
